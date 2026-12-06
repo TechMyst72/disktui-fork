@@ -60,6 +60,12 @@ pub struct DiskKeys {
 
     #[serde(default = "default_encrypt")]
     pub encrypt: char,
+
+    #[serde(default = "default_eject")]
+    pub eject: char,
+
+    #[serde(default = "default_power_off")]
+    pub power_off: char,
 }
 
 impl Default for DiskKeys {
@@ -73,6 +79,8 @@ impl Default for DiskKeys {
             resize: 'r',
             lock: 'l',
             encrypt: 'e',
+            eject: 'E',
+            power_off: 'O',
         }
     }
 }
@@ -107,6 +115,14 @@ fn default_lock() -> char {
 
 fn default_encrypt() -> char {
     'e'
+}
+
+fn default_eject() -> char {
+    'E'
+}
+
+fn default_power_off() -> char {
+    'O'
 }
 
 impl Config {

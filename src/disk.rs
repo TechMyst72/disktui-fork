@@ -16,6 +16,17 @@ impl Disk {
         format_bytes(self.device.size)
     }
 
+    /// Drive reports itself as removable (typical for USB sticks and card readers).
+    pub fn is_removable(&self) -> bool {
+        self.device.removable
+    }
+
+    /// Drive is attached over USB (covers USB hard drives/SSDs, which are
+    /// usually not flagged removable by the kernel).
+    pub fn is_usb(&self) -> bool {
+        self.device.transport.as_deref() == Some("usb")
+    }
+
     pub fn device_type(&self) -> &str {
         let name = &self.device.name;
         match name {

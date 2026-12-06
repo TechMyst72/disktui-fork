@@ -70,6 +70,105 @@ fn spawn_helper_operation(
 	true
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum DriveRemoval {
+	Eject,
+	PowerOff,
+}
+
+/// Validates the selected disk for eject / power off and, if eligible, opens the
+/// confirmation dialog. The helper re-validates everything before acting.
+fn open_drive_removal_dialog(
+	app: &mut App,
+	sender: &UnboundedSender<Event>,
+	action: DriveRemoval,
+) {
+	use crate::app::ConfirmationOperation;
+	use crate::utils::format_bytes;
+
+	let Some(disk) = app.selected_disk() else {
+		return;
+	};
+	let disk_name = disk.device.name.clone();
+
+	let eligible = match action {
+		DriveRemoval::Eject => disk.is_removable(),
+		DriveRemoval::PowerOff => disk.is_usb(),
+	};
+	if !eligible {
+		let reason = match action {
+			DriveRemoval::Eject => format!(
+				"{} is not a removable drive. For a USB hard drive/SSD use power off ('O').",
+				disk_name
+			),
+			DriveRemoval::PowerOff => format!("{} is not a USB drive.", disk_name),
+		};
+		let _ = Notification::send(reason, NotificationLevel::Warning, sender);
+		return;
+	}
+
+	let mounted: Vec<String> = disk
+		.device
+		.partitions
+		.iter()
+		.filter(|p| p.is_mounted)
+		.map(|p| p.name.clone())
+		.collect();
+	let unlocked: Vec<String> = disk
+		.device
+		.partitions
+		.iter()
+		.filter(|p| p.is_encrypted && p.mapper_device.is_some())
+		.map(|p| p.name.clone())
+		.collect();
+
+	let list_or_none = |items: &[String]| {
+		if items.is_empty() {
+			"None".to_string()
+		} else {
+			items.join(", ")
+		}
+	};
+
+	let mut details = vec![
+		("Disk".to_string(), disk_name.clone()),
+		(
+			"Model".to_string(),
+			disk.device.model.clone().unwrap_or_else(|| "N/A".to_string()),
+		),
+		("Size".to_string(), format_bytes(disk.device.size)),
+		(
+			"Mounted (will unmount)".to_string(),
+			list_or_none(&mounted),
+		),
+	];
+	if !unlocked.is_empty() {
+		details.push(("Unlocked (will lock)".to_string(), list_or_none(&unlocked)));
+	}
+
+	let (title, message, operation) = match action {
+		DriveRemoval::Eject => (
+			"Confirm Eject",
+			format!("Unmount and eject {}?", disk_name),
+			ConfirmationOperation::EjectDisk { disk: disk_name },
+		),
+		DriveRemoval::PowerOff => (
+			"Confirm Power Off",
+			format!("Unmount and power off {}?", disk_name),
+			ConfirmationOperation::PowerOffDisk { disk: disk_name },
+		),
+	};
+
+	app.confirmation_dialog = crate::app::ConfirmationDialog {
+		show_dialog: true,
+		title: title.to_string(),
+		message,
+		details,
+		selected: 0,
+		operation,
+	};
+}
+
 pub async fn handle_key_events(
     key_event: KeyEvent,
     app: &mut App,
@@ -296,6 +395,16 @@ pub async fn handle_key_events(
                             app.passphrase_dialog.first_passphrase.clear();
                         }
                     }
+        }
+        KeyCode::Char(c) if c == config.disk.eject => {
+            if app.focused_block == FocusedBlock::Disks {
+                open_drive_removal_dialog(app, &sender, DriveRemoval::Eject);
+            }
+        }
+        KeyCode::Char(c) if c == config.disk.power_off => {
+            if app.focused_block == FocusedBlock::Disks {
+                open_drive_removal_dialog(app, &sender, DriveRemoval::PowerOff);
+            }
         }
         KeyCode::Char(c) if c == config.disk.encrypt => {
             if app.focused_block == FocusedBlock::Partitions
@@ -719,6 +828,10 @@ async fn handle_confirmation_dialog(
                             passphrase,
                             mapper_name,
                         })
+                    }
+                    ConfirmationOperation::EjectDisk { disk } => Some(Request::Eject { disk }),
+                    ConfirmationOperation::PowerOffDisk { disk } => {
+                        Some(Request::PowerOff { disk })
                     }
                     ConfirmationOperation::None => None,
                 };

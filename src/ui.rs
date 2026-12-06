@@ -405,6 +405,23 @@ fn render_context_help(app: &App, frame: &mut Frame, area: Rect) {
                     Span::from("Partition Table | "),
                     Span::from("i ").bold().yellow(),
                     Span::from("Info | "),
+                ]);
+
+                if disk_opt.map(|d| d.is_removable()).unwrap_or(false) {
+                    spans.extend_from_slice(&[
+                        Span::from("E ").bold().yellow(),
+                        Span::from("Eject | "),
+                    ]);
+                }
+
+                if disk_opt.map(|d| d.is_usb()).unwrap_or(false) {
+                    spans.extend_from_slice(&[
+                        Span::from("O ").bold().yellow(),
+                        Span::from("Power Off | "),
+                    ]);
+                }
+
+                spans.extend_from_slice(&[
                     Span::from("? ").bold().yellow(),
                     Span::from("Help | "),
                     Span::from("q ").bold().yellow(),
@@ -553,6 +570,8 @@ fn render_help_dialog(frame: &mut Frame) {
             .yellow(),
         Line::from("  p  - Partition (create table/partition)"),
         Line::from("  i  - Show disk SMART info"),
+        Line::from("  E  - Eject removable drive (unmounts first)"),
+        Line::from("  O  - Safely power off USB drive (unmounts first)"),
         Line::from(""),
         Line::from("Workflow for USB with ISO:").bold().yellow(),
         Line::from("  1. Tab to Partitions, press 'm' to unmount"),
@@ -1024,11 +1043,24 @@ fn render_confirmation_dialog(app: &mut App, frame: &mut Frame) {
     }
 
     // Warning message
-    text_lines.push(
-        Line::from("⚠ WARNING: This operation cannot be undone! ⚠")
-            .style(Style::default().fg(Color::Red).add_modifier(Modifier::BOLD))
-            .centered(),
+    let is_drive_removal = matches!(
+        app.confirmation_dialog.operation,
+        crate::app::ConfirmationOperation::EjectDisk { .. }
+            | crate::app::ConfirmationOperation::PowerOffDisk { .. }
     );
+    if is_drive_removal {
+        text_lines.push(
+            Line::from("Make sure nothing is still writing to this drive.")
+                .style(Style::default().fg(Color::Yellow))
+                .centered(),
+        );
+    } else {
+        text_lines.push(
+            Line::from("⚠ WARNING: This operation cannot be undone! ⚠")
+                .style(Style::default().fg(Color::Red).add_modifier(Modifier::BOLD))
+                .centered(),
+        );
+    }
     text_lines.push(Line::from(""));
 
     // Buttons

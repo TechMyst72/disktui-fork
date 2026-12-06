@@ -56,6 +56,12 @@ pub enum Request {
 		passphrase: String,
 		fs_type: String,
 	},
+	Eject {
+		disk: String,
+	},
+	PowerOff {
+		disk: String,
+	},
 	Shutdown,
 }
 

@@ -199,7 +199,21 @@ pub struct BlockDevice {
     pub size: u64,
     pub model: Option<String>,
     pub serial: Option<String>,
+    pub removable: bool,
+    pub hotplug: bool,
+    pub transport: Option<String>,
     pub partitions: Vec<Partition>,
+}
+
+/// lsblk reports boolean columns as JSON booleans on recent util-linux,
+/// but as "0"/"1" strings or numbers on older releases.
+fn json_flag(value: &Value) -> bool {
+    match value {
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_u64().unwrap_or(0) != 0,
+        Value::String(s) => matches!(s.trim(), "1" | "true"),
+        _ => false,
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -374,7 +388,7 @@ pub async fn list_block_devices() -> Result<Vec<BlockDevice>> {
             "-J",
             "-b",
             "-o",
-            "NAME,SIZE,TYPE,MODEL,SERIAL,MOUNTPOINT,FSTYPE,LABEL",
+            "NAME,SIZE,TYPE,MODEL,SERIAL,MOUNTPOINT,FSTYPE,LABEL,RM,HOTPLUG,TRAN",
         ])
         .output()
         .await
@@ -401,6 +415,12 @@ pub async fn list_block_devices() -> Result<Vec<BlockDevice>> {
             let size = device["size"].as_u64().unwrap_or(0);
             let model = device["model"].as_str().map(|s| s.trim().to_string());
             let serial = device["serial"].as_str().map(|s| s.trim().to_string());
+            let removable = json_flag(&device["rm"]);
+            let hotplug = json_flag(&device["hotplug"]);
+            let transport = device["tran"]
+                .as_str()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty());
 
             let mut partitions = Vec::new();
             if let Some(children) = device["children"].as_array() {
@@ -512,6 +532,9 @@ pub async fn list_block_devices() -> Result<Vec<BlockDevice>> {
                 size,
                 model,
                 serial,
+                removable,
+                hotplug,
+                transport,
                 partitions,
             });
         }
@@ -2353,4 +2376,21 @@ pub async fn create_encrypted_partition_with_fs(
     )?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::json_flag;
+    use serde_json::json;
+
+    #[test]
+    fn json_flag_handles_all_lsblk_representations() {
+        assert!(json_flag(&json!(true)));
+        assert!(json_flag(&json!("1")));
+        assert!(json_flag(&json!(1)));
+        assert!(!json_flag(&json!(false)));
+        assert!(!json_flag(&json!("0")));
+        assert!(!json_flag(&json!(0)));
+        assert!(!json_flag(&json!(null)));
+    }
 }

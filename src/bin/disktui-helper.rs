@@ -605,6 +605,286 @@ async fn create_encrypted_partition(disk: &str, size: &str, passphrase: &str, fs
 	Ok(())
 }
 
+fn json_flag(value: &serde_json::Value) -> bool {
+	match value {
+		serde_json::Value::Bool(b) => *b,
+		serde_json::Value::Number(n) => n.as_u64().unwrap_or(0) != 0,
+		serde_json::Value::String(s) => matches!(s.trim(), "1" | "true"),
+		_ => false,
+	}
+}
+
+struct DiskNode {
+	name: String,
+	kind: String,
+	mountpoints: Vec<String>,
+}
+
+fn collect_disk_nodes(value: &serde_json::Value, out: &mut Vec<DiskNode>) {
+	let name = value["name"].as_str().unwrap_or("").to_string();
+	let kind = value["type"].as_str().unwrap_or("").to_string();
+
+	// util-linux >= 2.37 reports MOUNTPOINTS (array); older releases only MOUNTPOINT.
+	let mut mountpoints: Vec<String> = value["mountpoints"]
+		.as_array()
+		.map(|arr| arr.iter().filter_map(|m| m.as_str().map(String::from)).collect())
+		.unwrap_or_default();
+	if mountpoints.is_empty()
+		&& let Some(mp) = value["mountpoint"].as_str()
+	{
+		mountpoints.push(mp.to_string());
+	}
+
+	out.push(DiskNode { name, kind, mountpoints });
+
+	if let Some(children) = value["children"].as_array() {
+		for child in children {
+			collect_disk_nodes(child, out);
+		}
+	}
+}
+
+/// Returns (removable, usb) for a whole-disk device, as reported by the kernel.
+/// The helper re-checks this itself rather than trusting the UI, since it runs as root.
+async fn query_disk_traits(disk: &str) -> Result<(bool, bool)> {
+	let output = Command::new("lsblk")
+		.args(["-J", "-d", "-o", "NAME,TYPE,RM,TRAN", &format!("/dev/{}", disk)])
+		.output()
+		.await
+		.context("Failed to execute lsblk")?;
+
+	if !output.status.success() {
+		return Err(anyhow!("Device /dev/{} does not exist", disk));
+	}
+
+	let json: serde_json::Value = serde_json::from_slice(&output.stdout)
+		.context("Failed to parse lsblk output")?;
+	let dev = json["blockdevices"]
+		.get(0)
+		.ok_or_else(|| anyhow!("Device /dev/{} not found", disk))?;
+
+	if dev["type"].as_str() != Some("disk") {
+		return Err(anyhow!("{} is not a whole disk", disk));
+	}
+
+	Ok((json_flag(&dev["rm"]), dev["tran"].as_str() == Some("usb")))
+}
+
+async fn list_disk_nodes(disk: &str) -> Result<Vec<DiskNode>> {
+	let device_path = format!("/dev/{}", disk);
+
+	let mut output = Command::new("lsblk")
+		.args(["-J", "-o", "NAME,TYPE,MOUNTPOINTS", &device_path])
+		.output()
+		.await
+		.context("Failed to execute lsblk")?;
+
+	if !output.status.success() {
+		output = Command::new("lsblk")
+			.args(["-J", "-o", "NAME,TYPE,MOUNTPOINT", &device_path])
+			.output()
+			.await
+			.context("Failed to execute lsblk")?;
+	}
+
+	if !output.status.success() {
+		return Err(anyhow!("Device {} does not exist", device_path));
+	}
+
+	let json: serde_json::Value = serde_json::from_slice(&output.stdout)
+		.context("Failed to parse lsblk output")?;
+
+	let mut nodes = Vec::new();
+	if let Some(devices) = json["blockdevices"].as_array() {
+		for dev in devices {
+			collect_disk_nodes(dev, &mut nodes);
+		}
+	}
+	Ok(nodes)
+}
+
+async fn require_tool(tool: &str, hint: &str) -> Result<()> {
+	let which = Command::new("which").arg(tool).output().await?;
+	if !which.status.success() {
+		return Err(anyhow!("{} not found. {}", tool, hint));
+	}
+	Ok(())
+}
+
+/// Unmounts everything on the disk and closes any open LUKS mappings so the drive
+/// can be removed. Unlike the normal unmount path this is strict: no lazy unmount
+/// fallback, because powering off a drive that is still in use would lose data.
+async fn release_disk(disk: &str, writer: &mut ResponseWriter) -> Result<()> {
+	let nodes = list_disk_nodes(disk).await?;
+
+	// Preflight: refuse before touching anything.
+	const PROTECTED: [&str; 6] = ["/", "/boot", "/boot/efi", "/usr", "/var", "[SWAP]"];
+	for node in &nodes {
+		if node.kind == "lvm" || node.kind.starts_with("raid") {
+			return Err(anyhow!(
+				"Active {} device {} on {}. Deactivate it first.",
+				node.kind, node.name, disk
+			));
+		}
+		for mp in &node.mountpoints {
+			if PROTECTED.contains(&mp.as_str()) {
+				return Err(anyhow!(
+					"{} is in use by the system ({}). Refusing to continue.",
+					node.name, mp
+				));
+			}
+		}
+	}
+
+	let mut mountpoints: Vec<String> = nodes
+		.iter()
+		.flat_map(|n| n.mountpoints.iter().cloned())
+		.collect();
+	mountpoints.sort();
+	mountpoints.dedup();
+	// Deepest paths first so nested mounts are released before their parents.
+	mountpoints.sort_by_key(|mp| std::cmp::Reverse(mp.len()));
+
+	let crypt_names: Vec<String> = nodes
+		.iter()
+		.rev()
+		.filter(|n| n.kind == "crypt")
+		.map(|n| n.name.clone())
+		.collect();
+
+	for name in &crypt_names {
+		validate_device_name(name)?;
+	}
+
+	if mountpoints.is_empty() && crypt_names.is_empty() {
+		return Ok(());
+	}
+
+	writer.progress_start(format!("Unmounting partitions on {}...", disk))?;
+	let result = release_disk_inner(&mountpoints, &crypt_names, writer).await;
+	let _ = writer.progress_end();
+	result
+}
+
+async fn release_disk_inner(
+	mountpoints: &[String],
+	crypt_names: &[String],
+	writer: &mut ResponseWriter,
+) -> Result<()> {
+	let _ = Command::new("sync").output().await;
+
+	for mp in mountpoints {
+		let output = Command::new("umount")
+			.arg(mp)
+			.output()
+			.await
+			.context("Failed to execute umount")?;
+
+		if !output.status.success() {
+			let err = String::from_utf8_lossy(&output.stderr);
+			return Err(anyhow!(
+				"Could not unmount {}: {}. Close anything using it and try again.",
+				mp,
+				err.trim()
+			));
+		}
+
+		if mp.starts_with("/mnt/") {
+			let _ = Command::new("rmdir").arg(mp).output().await;
+		}
+		writer.notify("info", format!("Unmounted {}", mp))?;
+	}
+
+	for name in crypt_names {
+		let output = Command::new("cryptsetup")
+			.args(["close", name])
+			.output()
+			.await
+			.context("Failed to execute cryptsetup")?;
+
+		if !output.status.success() {
+			let err = String::from_utf8_lossy(&output.stderr);
+			return Err(anyhow!("Could not lock {}: {}", name, err.trim()));
+		}
+		writer.notify("info", format!("Locked {}", name))?;
+	}
+
+	let _ = Command::new("sync").output().await;
+	Ok(())
+}
+
+async fn eject_disk(disk: &str, writer: &mut ResponseWriter) -> Result<()> {
+	validate_device_name(disk)?;
+
+	let (removable, _usb) = query_disk_traits(disk).await?;
+	if !removable {
+		return Err(anyhow!(
+			"{} is not a removable drive. For USB hard drives/SSDs use power off instead.",
+			disk
+		));
+	}
+	require_tool("eject", "Install it (part of util-linux/eject on most distros).").await?;
+
+	release_disk(disk, writer).await?;
+
+	let device_path = format!("/dev/{}", disk);
+	writer.progress_start(format!("Ejecting {}...", disk))?;
+	let output = Command::new("eject")
+		.arg(&device_path)
+		.output()
+		.await
+		.context("Failed to execute eject");
+	let _ = writer.progress_end();
+	let output = output?;
+
+	if !output.status.success() {
+		let err = String::from_utf8_lossy(&output.stderr);
+		return Err(anyhow!(
+			"Eject failed: {}. Partitions were unmounted; try power off instead.",
+			err.trim()
+		));
+	}
+
+	writer.notify("info", format!("Ejected {}", disk))?;
+	Ok(())
+}
+
+async fn power_off_disk(disk: &str, writer: &mut ResponseWriter) -> Result<()> {
+	validate_device_name(disk)?;
+
+	let (_removable, usb) = query_disk_traits(disk).await?;
+	if !usb {
+		return Err(anyhow!(
+			"{} is not a USB drive. Power off is only available for USB devices.",
+			disk
+		));
+	}
+	require_tool("udisksctl", "Install the udisks2 package.").await?;
+
+	release_disk(disk, writer).await?;
+
+	let device_path = format!("/dev/{}", disk);
+	writer.progress_start(format!("Powering off {}...", disk))?;
+	let output = Command::new("udisksctl")
+		.args(["power-off", "-b", &device_path])
+		.output()
+		.await
+		.context("Failed to execute udisksctl");
+	let _ = writer.progress_end();
+	let output = output?;
+
+	if !output.status.success() {
+		let err = String::from_utf8_lossy(&output.stderr);
+		return Err(anyhow!(
+			"Power off failed: {}. Partitions were unmounted.",
+			err.trim()
+		));
+	}
+
+	writer.notify("info", format!("Powered off {}. It is now safe to unplug.", disk))?;
+	Ok(())
+}
+
 async fn handle_request(request: Request, writer: &mut ResponseWriter) -> Result<()> {
 	match request {
 		Request::Mount { device } => mount_partition(&device, writer).await,
@@ -627,6 +907,8 @@ async fn handle_request(request: Request, writer: &mut ResponseWriter) -> Result
 		Request::EncryptAndFormat { partition, passphrase, fs_type } => {
 			encrypt_and_format(&partition, &passphrase, &fs_type, writer).await
 		}
+		Request::Eject { disk } => eject_disk(&disk, writer).await,
+		Request::PowerOff { disk } => power_off_disk(&disk, writer).await,
 		Request::Shutdown => std::process::exit(0),
 	}
 }
@@ -665,4 +947,42 @@ async fn main() -> Result<()> {
 	}
 
 	Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+
+	#[test]
+	fn collects_nested_mounts_and_crypt_devices() {
+		let json: serde_json::Value = serde_json::from_str(
+			r#"{"blockdevices":[{"name":"sdb","type":"disk","mountpoints":[null],
+			"children":[
+				{"name":"sdb1","type":"part","mountpoints":["/run/media/u/USB","/mnt/sdb1"]},
+				{"name":"sdb2","type":"part","mountpoints":[null],
+				 "children":[{"name":"luks-abc","type":"crypt","mountpoints":["/mnt/luks-abc"]}]}
+			]}]}"#,
+		)
+		.unwrap();
+
+		let mut nodes = Vec::new();
+		collect_disk_nodes(&json["blockdevices"][0], &mut nodes);
+
+		let names: Vec<&str> = nodes.iter().map(|n| n.name.as_str()).collect();
+		assert_eq!(names, ["sdb", "sdb1", "sdb2", "luks-abc"]);
+		assert!(nodes[0].mountpoints.is_empty());
+		assert_eq!(nodes[1].mountpoints.len(), 2);
+		assert_eq!(nodes[3].kind, "crypt");
+	}
+
+	#[test]
+	fn falls_back_to_legacy_single_mountpoint() {
+		let json: serde_json::Value = serde_json::from_str(
+			r#"{"name":"sdc1","type":"part","mountpoint":"/mnt/sdc1"}"#,
+		)
+		.unwrap();
+		let mut nodes = Vec::new();
+		collect_disk_nodes(&json, &mut nodes);
+		assert_eq!(nodes[0].mountpoints, ["/mnt/sdc1"]);
+	}
 }
