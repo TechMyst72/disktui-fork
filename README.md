@@ -91,6 +91,10 @@ disktui
 
 `n`: Create a new partition.
 
+`E`: Eject the disk.
+
+`O`: powerOff the disk.
+
 ### Partitions
 
 `f`: Format selected partition.
