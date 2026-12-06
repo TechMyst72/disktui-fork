@@ -21,8 +21,8 @@ impl HelperConnection {
 	pub fn spawn() -> Result<Self> {
 		let helper_path = std::env::current_exe()
 			.ok()
-			.and_then(|p| p.parent().map(|d| d.join("disktui-helper")))
-			.unwrap_or_else(|| std::path::PathBuf::from("/usr/bin/disktui-helper"));
+			.and_then(|p| p.parent().map(|d| d.join("disktui-fork-helper")))
+			.unwrap_or_else(|| std::path::PathBuf::from("/usr/bin/disktui-fork-helper"));
 
 		let mut child = std::process::Command::new("pkexec")
 			.arg(&helper_path)

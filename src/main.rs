@@ -3,11 +3,11 @@ use std::sync::Arc;
 use ratatui::backend::CrosstermBackend;
 use ratatui::Terminal;
 
-use disktui::app::{App, AppResult};
-use disktui::config::Config;
-use disktui::event::{Event, EventHandler};
-use disktui::handler::handle_key_events;
-use disktui::tui::Tui;
+use disktui_fork::app::{App, AppResult};
+use disktui_fork::config::Config;
+use disktui_fork::event::{Event, EventHandler};
+use disktui_fork::handler::handle_key_events;
+use disktui_fork::tui::Tui;
 
 #[tokio::main]
 async fn main() -> AppResult<()> {

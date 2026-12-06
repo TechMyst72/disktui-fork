@@ -1,5 +1,5 @@
 use anyhow::{anyhow, Context, Result};
-use disktui::protocol::{Request, Response};
+use disktui_fork::protocol::{Request, Response};
 use std::io::{BufRead, Write};
 use tokio::process::Command;
 
