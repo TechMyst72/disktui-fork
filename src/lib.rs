@@ -9,5 +9,6 @@ pub mod partition;
 pub mod protocol;
 pub mod theme;
 pub mod tui;
+pub mod udisks;
 pub mod ui;
 pub mod utils;

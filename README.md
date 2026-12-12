@@ -14,6 +14,8 @@ https://github.com/user-attachments/assets/841aec6a-0d4b-4738-a637-a3a27469348e
 - `sfdisk` - partition resizing (usually included with `util-linux`)
 - `e2fsprogs` - ext4 filesystem support
 - `cryptsetup` - LUKS encryption support
+- `udisks2` - unprivileged mounting, unmounting, ejecting, and power-off
+- `eject` - removable media eject (usually included with `util-linux`)
 
 ### Optional packages
 - `dosfstools` - FAT32 filesystem support
@@ -24,7 +26,7 @@ https://github.com/user-attachments/assets/841aec6a-0d4b-4738-a637-a3a27469348e
 - `smartmontools` - SMART disk health monitoring
 
 > [!WARNING]
-> This tool can perform destructive disk operations. You will be prompted to authenticate for operations requiring sudo.
+> This tool can perform destructive disk operations. Mounting, unmounting, ejecting, and powering off run through `udisks2` as your normal user and do not require `sudo` or a password. Destructive operations (formatting, partitioning, encryption) will prompt you to authenticate.
 
 ## 🚀 Installation
 
@@ -56,14 +58,17 @@ cargo build --release
 
 run with
 ```shell
-sudo ./target/release/disktui
+./target/release/disktui-fork
 ```
 
 ## 🪄 Usage
 
 ```bash
-disktui
+disktui-fork
 ```
+
+Mounts created by the app are placed in udisks2's default location, typically
+`/run/media/$USER/<label>`.
 
 ## ⌨️ Keybindings
 

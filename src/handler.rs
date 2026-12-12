@@ -70,6 +70,29 @@ fn spawn_helper_operation(
 	true
 }
 
+fn spawn_udisks_operation<F, Fut>(
+	app: &mut App,
+	sender: &UnboundedSender<Event>,
+	operation: F,
+) -> bool
+where
+	F: FnOnce(UnboundedSender<Event>) -> Fut + Send + 'static,
+	Fut: std::future::Future<Output = anyhow::Result<()>> + Send,
+{
+	if check_operation_in_progress(app, sender) {
+		return false;
+	}
+	app.operation_in_progress.store(true, Ordering::Release);
+	let sender_clone = sender.clone();
+	let operation_flag = app.operation_in_progress.clone();
+	tokio::spawn(async move {
+		let _ = operation(sender_clone.clone()).await;
+		let _ = sender_clone.send(Event::Refresh);
+		operation_flag.store(false, Ordering::Release);
+	});
+	true
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum DriveRemoval {
 	Eject,
@@ -294,12 +317,16 @@ pub async fn handle_key_events(
             if app.focused_block == FocusedBlock::Partitions
                 && let Some(partition) = app.selected_partition() {
                     let device_name = partition.mapper_device.clone().unwrap_or(partition.name.clone());
-                    let request = if partition.is_mounted {
-                        Request::Unmount { device: device_name }
+                    let is_mounted = partition.is_mounted;
+                    if is_mounted {
+                        spawn_udisks_operation(app, &sender, move |sender| async move {
+                            crate::udisks::unmount_device(&device_name, &sender).await
+                        });
                     } else {
-                        Request::Mount { device: device_name }
-                    };
-                    spawn_helper_operation(app, &sender, request);
+                        spawn_udisks_operation(app, &sender, move |sender| async move {
+                            crate::udisks::mount_device(&device_name, &sender).await
+                        });
+                    }
                 }
         }
         KeyCode::Char(c) if c == config.disk.delete => {
@@ -829,9 +856,17 @@ async fn handle_confirmation_dialog(
                             mapper_name,
                         })
                     }
-                    ConfirmationOperation::EjectDisk { disk } => Some(Request::Eject { disk }),
+                    ConfirmationOperation::EjectDisk { disk } => {
+                        spawn_udisks_operation(app, &sender, move |sender| async move {
+                            crate::udisks::eject_disk(&disk, &sender).await
+                        });
+                        None
+                    }
                     ConfirmationOperation::PowerOffDisk { disk } => {
-                        Some(Request::PowerOff { disk })
+                        spawn_udisks_operation(app, &sender, move |sender| async move {
+                            crate::udisks::power_off_disk(&disk, &sender).await
+                        });
+                        None
                     }
                     ConfirmationOperation::None => None,
                 };

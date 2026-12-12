@@ -106,7 +106,7 @@ impl Drop for HelperConnection {
 	}
 }
 
-fn validate_device_name(name: &str) -> Result<()> {
+pub(crate) fn validate_device_name(name: &str) -> Result<()> {
     if name.is_empty() {
         return Err(anyhow!("Device name cannot be empty"));
     }
@@ -158,7 +158,7 @@ async fn get_last_partition_end_bytes(disk: &str) -> Result<u64> {
     Ok(aligned)
 }
 
-fn get_device_path(device_name: &str) -> String {
+pub(crate) fn get_device_path(device_name: &str) -> String {
     if device_name.starts_with("luks-") {
         format!("/dev/mapper/{}", device_name)
     } else {
@@ -350,7 +350,7 @@ async fn get_filesystem_usage(mount_point: &str) -> Option<(u64, u64)> {
     Some((used, available))
 }
 
-async fn get_device_mount_point(device_path: &str) -> Option<String> {
+pub(crate) async fn get_device_mount_point(device_path: &str) -> Option<String> {
     let output = Command::new("findmnt")
         .args(["-n", "-o", "TARGET", device_path])
         .output()
