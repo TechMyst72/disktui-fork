@@ -57,7 +57,9 @@ cargo install --path .
 ## 🪄 Usage
 
 ```bash
-disktui-fork
+disktui-fork            # launch the TUI
+disktui-fork --help     # show usage (-h)
+disktui-fork --version  # print version (-V)
 ```
 
 Mounts created by the app are placed in udisks2's default location, typically

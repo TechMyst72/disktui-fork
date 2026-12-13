@@ -9,8 +9,45 @@ use disktui_fork::event::{Event, EventHandler};
 use disktui_fork::handler::handle_key_events;
 use disktui_fork::tui::Tui;
 
+fn print_help() {
+	println!(
+		"disktui-fork {}\n\
+		TUI for disk management and partitioning\n\
+		\n\
+		Usage:\n\
+		\x20 disktui-fork [OPTIONS]\n\
+		\n\
+		Options:\n\
+		\x20 -h, --help     Print help\n\
+		\x20 -V, --version  Print version",
+		env!("CARGO_PKG_VERSION")
+	);
+}
+
+fn handle_args() {
+	for arg in std::env::args().skip(1) {
+		match arg.as_str() {
+			"--version" | "-V" => {
+				println!("disktui-fork {}", env!("CARGO_PKG_VERSION"));
+				std::process::exit(0);
+			}
+			"--help" | "-h" => {
+				print_help();
+				std::process::exit(0);
+			}
+			other => {
+				eprintln!("error: unexpected argument '{}'", other);
+				eprintln!("\nRun 'disktui-fork --help' for usage.");
+				std::process::exit(2);
+			}
+		}
+	}
+}
+
 #[tokio::main]
 async fn main() -> AppResult<()> {
+	handle_args();
+
 	let config = Arc::new(Config::new());
 
 	let backend = CrosstermBackend::new(io::stdout());
