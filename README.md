@@ -14,8 +14,7 @@ There is no video demo at this time 12-13-2026.
 - `sfdisk` - partition resizing (usually included with `util-linux`)
 - `e2fsprogs` - ext4 filesystem support
 - `cryptsetup` - LUKS encryption support
-- `udisks2` - unprivileged mounting, unmounting, ejecting, and power-off
-- `eject` - removable media eject (usually included with `util-linux`)
+- `udisks2` - unprivileged mounting, unmounting, and power-off
 
 ### Optional packages
 - `dosfstools` - FAT32 filesystem support
@@ -26,7 +25,7 @@ There is no video demo at this time 12-13-2026.
 - `smartmontools` - SMART disk health monitoring
 
 > [!WARNING]
-> This tool can perform destructive disk operations. Mounting, unmounting, ejecting, and powering off run through `udisks2` as your normal user and do not require `sudo` or a password. Destructive operations (formatting, partitioning, encryption) will prompt you to authenticate.
+> This tool can perform destructive disk operations. Mounting, unmounting, and powering off run through `udisks2` as your normal user and do not require `sudo` or a password. Destructive operations (formatting, partitioning, encryption) will prompt you to authenticate.
 
 ## 🚀 Installation
 
@@ -92,8 +91,6 @@ Mounts created by the app are placed in udisks2's default location, typically
 `p`: Create a new partition table (GPT/MBR).
 
 `n`: Create a new partition.
-
-`E`: Eject the disk.
 
 `O`: powerOff the disk.
 

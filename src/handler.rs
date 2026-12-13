@@ -95,11 +95,10 @@ where
 
 #[derive(Clone, Copy, PartialEq)]
 enum DriveRemoval {
-	Eject,
 	PowerOff,
 }
 
-/// Validates the selected disk for eject / power off and, if eligible, opens the
+/// Validates the selected disk for power off and, if eligible, opens the
 /// confirmation dialog. The helper re-validates everything before acting.
 fn open_drive_removal_dialog(
 	app: &mut App,
@@ -115,15 +114,10 @@ fn open_drive_removal_dialog(
 	let disk_name = disk.device.name.clone();
 
 	let eligible = match action {
-		DriveRemoval::Eject => disk.is_removable(),
 		DriveRemoval::PowerOff => disk.is_usb(),
 	};
 	if !eligible {
 		let reason = match action {
-			DriveRemoval::Eject => format!(
-				"{} is not a removable drive. For a USB hard drive/SSD use power off ('O').",
-				disk_name
-			),
 			DriveRemoval::PowerOff => format!("{} is not a USB drive.", disk_name),
 		};
 		let _ = Notification::send(reason, NotificationLevel::Warning, sender);
@@ -170,11 +164,6 @@ fn open_drive_removal_dialog(
 	}
 
 	let (title, message, operation) = match action {
-		DriveRemoval::Eject => (
-			"Confirm Eject",
-			format!("Unmount and eject {}?", disk_name),
-			ConfirmationOperation::EjectDisk { disk: disk_name },
-		),
 		DriveRemoval::PowerOff => (
 			"Confirm Power Off",
 			format!("Unmount and power off {}?", disk_name),
@@ -425,11 +414,6 @@ pub async fn handle_key_events(
                             app.passphrase_dialog.first_passphrase.clear();
                         }
                     }
-        }
-        KeyCode::Char(c) if c == config.disk.eject => {
-            if app.focused_block == FocusedBlock::Disks {
-                open_drive_removal_dialog(app, &sender, DriveRemoval::Eject);
-            }
         }
         KeyCode::Char(c) if c == config.disk.power_off => {
             if app.focused_block == FocusedBlock::Disks {
@@ -858,12 +842,6 @@ async fn handle_confirmation_dialog(
                             passphrase,
                             mapper_name,
                         })
-                    }
-                    ConfirmationOperation::EjectDisk { disk } => {
-                        spawn_udisks_operation(app, &sender, move |sender| async move {
-                            crate::udisks::eject_disk(&disk, &sender).await
-                        });
-                        None
                     }
                     ConfirmationOperation::PowerOffDisk { disk } => {
                         spawn_udisks_operation(app, &sender, move |sender| async move {

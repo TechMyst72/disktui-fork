@@ -47,9 +47,6 @@ pub enum ConfirmationOperation {
         partition: String,
         fs_type: crate::operations::FilesystemType,
     },
-    EjectDisk {
-        disk: String,
-    },
     PowerOffDisk {
         disk: String,
     },

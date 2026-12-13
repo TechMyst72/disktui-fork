@@ -813,42 +813,6 @@ async fn release_disk_inner(
 	Ok(())
 }
 
-async fn eject_disk(disk: &str, writer: &mut ResponseWriter) -> Result<()> {
-	validate_device_name(disk)?;
-
-	let (removable, _usb) = query_disk_traits(disk).await?;
-	if !removable {
-		return Err(anyhow!(
-			"{} is not a removable drive. For USB hard drives/SSDs use power off instead.",
-			disk
-		));
-	}
-	require_tool("eject", "Install it (part of util-linux/eject on most distros).").await?;
-
-	release_disk(disk, writer).await?;
-
-	let device_path = format!("/dev/{}", disk);
-	writer.progress_start(format!("Ejecting {}...", disk))?;
-	let output = Command::new("eject")
-		.arg(&device_path)
-		.output()
-		.await
-		.context("Failed to execute eject");
-	let _ = writer.progress_end();
-	let output = output?;
-
-	if !output.status.success() {
-		let err = String::from_utf8_lossy(&output.stderr);
-		return Err(anyhow!(
-			"Eject failed: {}. Partitions were unmounted; try power off instead.",
-			err.trim()
-		));
-	}
-
-	writer.notify("info", format!("Ejected {}", disk))?;
-	Ok(())
-}
-
 async fn power_off_disk(disk: &str, writer: &mut ResponseWriter) -> Result<()> {
 	validate_device_name(disk)?;
 
@@ -907,7 +871,6 @@ async fn handle_request(request: Request, writer: &mut ResponseWriter) -> Result
 		Request::EncryptAndFormat { partition, passphrase, fs_type } => {
 			encrypt_and_format(&partition, &passphrase, &fs_type, writer).await
 		}
-		Request::Eject { disk } => eject_disk(&disk, writer).await,
 		Request::PowerOff { disk } => power_off_disk(&disk, writer).await,
 		Request::Shutdown => std::process::exit(0),
 	}

@@ -34,14 +34,6 @@ async fn run_udisksctl(args: &[&str]) -> Result<Output> {
 		.map_err(|e| command_error("udisksctl", "udisks2", e))
 }
 
-async fn run_eject(device_path: &str) -> Result<Output> {
-	Command::new("eject")
-		.arg(device_path)
-		.output()
-		.await
-		.map_err(|e| command_error("eject", "eject (util-linux)", e))
-}
-
 fn json_flag(value: &serde_json::Value) -> bool {
 	match value {
 		serde_json::Value::Bool(b) => *b,
@@ -413,45 +405,6 @@ async fn release_disk(disk: &str, sender: &UnboundedSender<Event>) -> Result<()>
 		Some(error) => Err(error),
 		None => Ok(()),
 	}
-}
-
-pub async fn eject_disk(disk: &str, sender: &UnboundedSender<Event>) -> Result<()> {
-	validate_device_name(disk)?;
-
-	let (removable, _usb) = query_disk_traits(disk).await?;
-	if !removable {
-		let message = format!(
-			"{} is not a removable drive. For USB hard drives/SSDs use power off instead.",
-			disk
-		);
-		notify(sender, NotificationLevel::Error, message.clone());
-		return Err(anyhow!(message));
-	}
-
-	release_disk(disk, sender).await?;
-
-	let device_path = format!("/dev/{}", disk);
-	progress_start(sender, format!("Ejecting {}...", disk));
-	let output = run_eject(&device_path).await;
-	progress_end(sender);
-	let output = output?;
-
-	if !output.status.success() {
-		let err = String::from_utf8_lossy(&output.stderr);
-		let message = format!(
-			"Eject failed: {}. Partitions were unmounted; try power off instead.",
-			err.trim()
-		);
-		notify(sender, NotificationLevel::Error, message.clone());
-		return Err(anyhow!(message));
-	}
-
-	notify(
-		sender,
-		NotificationLevel::Info,
-		format!("Ejected {}", disk),
-	);
-	Ok(())
 }
 
 pub async fn power_off_disk(disk: &str, sender: &UnboundedSender<Event>) -> Result<()> {

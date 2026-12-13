@@ -1,11 +1,11 @@
 [package]
 name = "disktui-fork"
-version = "2.1.0"
+version = "2.1.1"
 edition = "2024"
 authors = ["TechMyst72"]
 description = "Fork of disktui with use case modifications"
 license = "MIT"
-repository = "https://github.com"
+repository = "https://github.com/TechMyst72/disktui-fork"
 readme = "README.md"
 keywords = ["tui", "disk", "partition", "cli", "terminal"]
 categories = ["command-line-utilities"]

@@ -407,13 +407,6 @@ fn render_context_help(app: &App, frame: &mut Frame, area: Rect) {
                     Span::from("Info | "),
                 ]);
 
-                if disk_opt.map(|d| d.is_removable()).unwrap_or(false) {
-                    spans.extend_from_slice(&[
-                        Span::from("E ").bold().yellow(),
-                        Span::from("Eject | "),
-                    ]);
-                }
-
                 if disk_opt.map(|d| d.is_usb()).unwrap_or(false) {
                     spans.extend_from_slice(&[
                         Span::from("O ").bold().yellow(),
@@ -580,7 +573,6 @@ fn render_help_dialog(frame: &mut Frame) {
             .yellow(),
         Line::from("  p  - Partition (create table/partition)"),
         Line::from("  i  - Show disk SMART info"),
-        Line::from("  E  - Eject removable drive (unmounts first)"),
         Line::from("  O  - Safely power off USB drive (unmounts first)"),
         Line::from(""),
         Line::from("Workflow for USB with ISO:").bold().yellow(),
@@ -1055,8 +1047,7 @@ fn render_confirmation_dialog(app: &mut App, frame: &mut Frame) {
     // Warning message
     let is_drive_removal = matches!(
         app.confirmation_dialog.operation,
-        crate::app::ConfirmationOperation::EjectDisk { .. }
-            | crate::app::ConfirmationOperation::PowerOffDisk { .. }
+        crate::app::ConfirmationOperation::PowerOffDisk { .. }
     );
     if is_drive_removal {
         text_lines.push(
