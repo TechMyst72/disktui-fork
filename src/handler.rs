@@ -242,6 +242,9 @@ pub async fn handle_key_events(
         KeyCode::Char('?') => {
             app.show_help = true;
         }
+        KeyCode::Char('R') | KeyCode::F(5) => {
+            let _ = sender.send(Event::Refresh);
+        }
         KeyCode::Char(c) if c == config.disk.info => {
             if app.focused_block == FocusedBlock::Disks
                 || app.focused_block == FocusedBlock::Partitions

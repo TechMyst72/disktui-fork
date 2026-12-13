@@ -270,31 +270,25 @@ impl App {
 
         self.disks = disks;
 
-        if let Some(idx) = selected_disk_index {
-            if idx < self.disks.len() {
-                self.disks_state.select(Some(idx));
-            } else if !self.disks.is_empty() {
-                self.disks_state.select(Some(0));
+        if self.disks.is_empty() {
+            self.disks_state.select(None);
+            self.partitions_state.select(None);
+        } else {
+            let disk_idx = selected_disk_index
+                .unwrap_or(0)
+                .min(self.disks.len() - 1);
+            self.disks_state.select(Some(disk_idx));
+
+            let partitions_len = self.disks[disk_idx].device.partitions.len();
+            if partitions_len == 0 {
+                self.partitions_state.select(None);
             } else {
-                self.disks_state.select(None);
+                let part_idx = selected_partition_index
+                    .unwrap_or(0)
+                    .min(partitions_len - 1);
+                self.partitions_state.select(Some(part_idx));
             }
         }
-
-        if let Some(disk_idx) = self.disks_state.selected()
-            && disk_idx < self.disks.len() {
-                let partitions_len = self.disks[disk_idx].device.partitions.len();
-                if let Some(part_idx) = selected_partition_index {
-                    if part_idx < partitions_len {
-                        self.partitions_state.select(Some(part_idx));
-                    } else if partitions_len > 0 {
-                        self.partitions_state.select(Some(0));
-                    } else {
-                        self.partitions_state.select(None);
-                    }
-                } else if partitions_len > 0 {
-                    self.partitions_state.select(Some(0));
-                }
-            }
 
         Ok(())
     }

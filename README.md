@@ -3,7 +3,7 @@
 </div>
 
 ## Demo
-https://github.com/user-attachments/assets/841aec6a-0d4b-4738-a637-a3a27469348e
+There is no video demo at this time 12-13-2026.
 
 ## 💡 Prerequisites
 
@@ -32,33 +32,26 @@ https://github.com/user-attachments/assets/841aec6a-0d4b-4738-a637-a3a27469348e
 
 ### 📦 crates.io
 
-You can install `disktui` from [crates.io](https://crates.io/crates/disktui)
-
-```shell
-cargo install disktui
-```
-
-### 🐧 Arch Linux
-
-You can install `disktui` from the [AUR](https://aur.archlinux.org/packages/disktui) using an AUR helper like [paru](https://github.com/Morganamilo/paru).
-
-```bash
-paru -S disktui
-```
+This fork is unavailable on crates.io as of 12-13-2026.
 
 ### ⚒️ Build from source
 
-Run the following command:
+Run the following commands:
 
 ```shell
-git clone https://github.com/Maciejonos/disktui
-cd disktui
+git clone https://github.com/TechMyst72/disktui-fork
+cd disktui-fork
 cargo build --release
 ```
 
-run with
+Run with:
 ```shell
 ./target/release/disktui-fork
+```
+
+Install with:
+```shell
+cargo install --path .
 ```
 
 ## 🪄 Usage
@@ -81,6 +74,8 @@ Mounts created by the app are placed in udisks2's default location, typically
 `k` or `Up`: Scroll up.
 
 `?`: Show help.
+
+`R` or `F5`: Refresh the disk list (use after removing or inserting a drive).
 
 `q` or `Esc`: Quit the app.
 
