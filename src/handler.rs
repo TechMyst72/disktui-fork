@@ -187,7 +187,7 @@ fn open_drive_removal_dialog(
 		title: title.to_string(),
 		message,
 		details,
-		selected: 0,
+		selected: 1,
 		operation,
 	};
 }
@@ -360,7 +360,7 @@ pub async fn handle_key_events(
                             ("Filesystem".to_string(), filesystem),
                             ("Mounted".to_string(), mount_status),
                         ],
-                        selected: 0,
+                        selected: 1,
                         operation: ConfirmationOperation::DeletePartition {
                             partition: part_name,
                         },
@@ -405,7 +405,7 @@ pub async fn handle_key_events(
                                     ("Device".to_string(), part_name),
                                     ("Mapper".to_string(), mapper.clone()),
                                 ],
-                                selected: 0,
+                                selected: 1,
                                 operation: ConfirmationOperation::LockLuksDevice {
                                     mapper_name: mapper,
                                 },
@@ -517,7 +517,7 @@ async fn handle_format_dialog(
                                 ("Current Filesystem".to_string(), current_fs),
                                 ("New Filesystem".to_string(), fs_type.to_string()),
                             ],
-                            selected: 0,
+                            selected: 1,
                             operation: ConfirmationOperation::FormatPartition {
                                 partition: device_name,
                                 fs_type,
@@ -545,7 +545,7 @@ async fn handle_format_dialog(
                                 ("Model".to_string(), disk_model),
                                 ("New Filesystem".to_string(), fs_type.to_string()),
                             ],
-                            selected: 0,
+                            selected: 1,
                             operation: ConfirmationOperation::FormatDisk {
                                 disk: disk_name,
                                 fs_type,
@@ -645,7 +645,7 @@ async fn handle_partition_dialog(
                                     format!("{} (will be deleted)", partitions_count),
                                 ),
                             ],
-                            selected: 0,
+                            selected: 1,
                             operation: ConfirmationOperation::CreatePartitionTable {
                                 disk: disk_name,
                                 table_type,
@@ -687,7 +687,7 @@ async fn handle_partition_dialog(
                             ("New Partition Size".to_string(), display_size),
                             ("Filesystem".to_string(), fs_type.to_string()),
                         ],
-                        selected: 0,
+                        selected: 1,
                         operation: ConfirmationOperation::CreatePartition {
                             disk: disk_name,
                             size: size_str,
@@ -793,7 +793,7 @@ async fn handle_confirmation_dialog(
         KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char('Q') => {
             app.confirmation_dialog.show_dialog = false;
             app.confirmation_dialog.operation = ConfirmationOperation::None;
-            app.confirmation_dialog.selected = 0;
+            app.confirmation_dialog.selected = 1;
         }
         KeyCode::Left | KeyCode::Right | KeyCode::Char('h') | KeyCode::Char('l') => {
             app.confirmation_dialog.selected = 1 - app.confirmation_dialog.selected;
@@ -803,7 +803,7 @@ async fn handle_confirmation_dialog(
                 let operation = app.confirmation_dialog.operation.clone();
                 app.confirmation_dialog.show_dialog = false;
                 app.confirmation_dialog.operation = ConfirmationOperation::None;
-                app.confirmation_dialog.selected = 0;
+                app.confirmation_dialog.selected = 1;
 
                 let request = match operation {
                     ConfirmationOperation::FormatPartition { partition, fs_type } => {
@@ -876,7 +876,7 @@ async fn handle_confirmation_dialog(
             } else {
                 app.confirmation_dialog.show_dialog = false;
                 app.confirmation_dialog.operation = ConfirmationOperation::None;
-                app.confirmation_dialog.selected = 0;
+                app.confirmation_dialog.selected = 1;
             }
         }
         _ => {}
@@ -924,7 +924,7 @@ async fn handle_resize_dialog(
                         ("New Size".to_string(), new_size_str.clone()),
                         ("Filesystem".to_string(), filesystem),
                     ],
-                    selected: 0,
+                    selected: 1,
                     operation: ConfirmationOperation::ResizePartition {
                         partition: part_name,
                         new_size: new_size_str,
@@ -1024,7 +1024,7 @@ async fn handle_passphrase_dialog(
                                 ("Encryption".to_string(), "LUKS2".to_string()),
                                 ("Filesystem".to_string(), fs_type.to_string()),
                             ],
-                            selected: 0,
+                            selected: 1,
                             operation: ConfirmationOperation::EncryptPartition {
                                 partition: device,
                                 fs_type,

@@ -72,7 +72,7 @@ impl Default for ConfirmationDialog {
             title: String::new(),
             message: String::new(),
             details: Vec::new(),
-            selected: 0,
+            selected: 1,
             operation: ConfirmationOperation::None,
         }
     }
