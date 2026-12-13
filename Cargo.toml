@@ -1,6 +1,6 @@
 [package]
 name = "disktui-fork"
-version = "1.3.0-fork"
+version = "2.0.0"
 edition = "2024"
 authors = ["TechMyst72"]
 description = "Fork of disktui with USB eject and poweroff support"

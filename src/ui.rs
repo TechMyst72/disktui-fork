@@ -422,6 +422,8 @@ fn render_context_help(app: &App, frame: &mut Frame, area: Rect) {
                 }
 
                 spans.extend_from_slice(&[
+                    Span::from("R ").bold().yellow(),
+                    Span::from("Refresh | "),
                     Span::from("? ").bold().yellow(),
                     Span::from("Help | "),
                     Span::from("q ").bold().yellow(),
@@ -435,6 +437,8 @@ fn render_context_help(app: &App, frame: &mut Frame, area: Rect) {
                     Span::from("Switch | "),
                     Span::from("j/k ").bold().yellow(),
                     Span::from("Select disk | "),
+                    Span::from("R ").bold().yellow(),
+                    Span::from("Refresh | "),
                     Span::from("? ").bold().yellow(),
                     Span::from("Help | "),
                     Span::from("q ").bold().yellow(),
@@ -499,6 +503,8 @@ fn render_context_help(app: &App, frame: &mut Frame, area: Rect) {
                 spans.extend_from_slice(&[
                     Span::from("d ").bold().yellow(),
                     Span::from("Delete | "),
+                    Span::from("R ").bold().yellow(),
+                    Span::from("Refresh | "),
                     Span::from("? ").bold().yellow(),
                     Span::from("Help | "),
                     Span::from("q ").bold().yellow(),
@@ -512,6 +518,8 @@ fn render_context_help(app: &App, frame: &mut Frame, area: Rect) {
                     Span::from("Switch | "),
                     Span::from("j/k ").bold().yellow(),
                     Span::from("Select partition | "),
+                    Span::from("R ").bold().yellow(),
+                    Span::from("Refresh | "),
                     Span::from("? ").bold().yellow(),
                     Span::from("Help | "),
                     Span::from("q ").bold().yellow(),
@@ -520,6 +528,8 @@ fn render_context_help(app: &App, frame: &mut Frame, area: Rect) {
             }
         }
         _ => Line::from(vec![
+            Span::from("R ").bold().yellow(),
+            Span::from("Refresh | "),
             Span::from("? ").bold().yellow(),
             Span::from("Help | "),
             Span::from("q ").bold().yellow(),
@@ -581,7 +591,7 @@ fn render_help_dialog(frame: &mut Frame) {
         Line::from("  5. Tab to Partitions, select partition, press 'f'"),
         Line::from(""),
         Line::from("Other:").bold().yellow(),
-        Line::from("  ?  - Toggle this help | q  - Quit"),
+        Line::from("  R/F5 - Refresh disk list | ?  - Help | q  - Quit"),
         Line::from(""),
         Line::from("Press any key to close").centered().italic(),
     ];
